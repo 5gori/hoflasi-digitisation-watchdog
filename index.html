@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOFLASI Digitisation Watchdog | Independent Land Transparency Tracker</title>
+  <meta name="description" content="Independent civic-tech dashboard tracking Kenya's World Bank HOFLASI land digitisation project. Real-time progress, AI insights, county heatmaps, and accountability." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ardhi: { 50: '#f0fdf4', 100: '#dcfce7', 500: '#22c55e', 600: '#16a34a', 700: '#15803d', 900: '#14532d' },
+            slate: { 850: '#1e293b', 950: '#0f172a' }
+          },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.1); }
+    .progress-ring { transition: stroke-dashoffset 1s ease; }
+    .pulse-dot { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    #map { height: 380px; border-radius: 1rem; }
+    .county-card:hover { transform: translateY(-2px); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <!-- Nav -->
+  <nav class="sticky top-0 z-50 glass border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-ardhi-500 to-emerald-700 flex items-center justify-center font-bold text-white text-sm">HW</div>
+          <div>
+            <div class="font-semibold tracking-tight">HOFLASI Watchdog</div>
+            <div class="text-xs text-slate-400">Independent Land Digitisation Tracker</div>
+          </div>
+        </div>
+        <div class="hidden md:flex items-center gap-6 text-sm">
+          <a href="#dashboard" class="text-slate-300 hover:text-white transition">Dashboard</a>
+          <a href="#timeline" class="text-slate-300 hover:text-white transition">Timeline</a>
+          <a href="#counties" class="text-slate-300 hover:text-white transition">Counties</a>
+          <a href="#insights" class="text-slate-300 hover:text-white transition">AI Insights</a>
+          <a href="#premium" class="px-4 py-1.5 rounded-full bg-ardhi-600 hover:bg-ardhi-500 text-white font-medium transition">Premium Access</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <header class="relative overflow-hidden">
+    <div class="absolute inset-0 bg-gradient-to-b from-ardhi-900/20 via-transparent to-slate-950"></div>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-12 relative">
+      <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-ardhi-900/50 border border-ardhi-700/50 text-ardhi-400 text-xs font-medium mb-4">
+            <span class="w-2 h-2 rounded-full bg-ardhi-500 pulse-dot"></span>
+            LIVE • Updated 19 Dec 2026
+          </div>
+          <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+            Tracking Kenya’s <span class="text-transparent bg-clip-text bg-gradient-to-r from-ardhi-400 to-emerald-300">Land Digitisation</span> Revolution
+          </h1>
+          <p class="mt-4 text-lg text-slate-400 leading-relaxed">
+            Independent, AI-augmented public record of the World Bank-supported HOFLASI Project (P513352). 
+            Turning a five-year transparency opportunity into continuous accountability and high-value commercial intelligence.
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a href="#dashboard" class="px-5 py-2.5 rounded-lg bg-ardhi-600 hover:bg-ardhi-500 font-medium transition">View Live Dashboard</a>
+            <a href="https://github.com/5gori/hoflasi-digitisation-watchdog" target="_blank" class="px-5 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 text-slate-300 transition">GitHub Source</a>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 min-w-[280px]">
+          <div class="glass rounded-2xl p-5 text-center">
+            <div class="text-3xl font-bold text-ardhi-400">5 yrs</div>
+            <div class="text-xs text-slate-400 mt-1">Project Horizon</div>
+          </div>
+          <div class="glass rounded-2xl p-5 text-center">
+            <div class="text-3xl font-bold text-amber-400">~$475M</div>
+            <div class="text-xs text-slate-400 mt-1">Total Financing</div>
+          </div>
+          <div class="glass rounded-2xl p-5 text-center">
+            <div class="text-3xl font-bold text-sky-400">8</div>
+            <div class="text-xs text-slate-400 mt-1">Pilot Counties</div>
+          </div>
+          <div class="glass rounded-2xl p-5 text-center">
+            <div class="text-3xl font-bold text-violet-400">18</div>
+            <div class="text-xs text-slate-400 mt-1">Registries Assessed</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Overall Progress -->
+  <section id="dashboard" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="grid lg:grid-cols-3 gap-6">
+      <!-- Progress Ring -->
+      <div class="glass rounded-2xl p-6 flex flex-col items-center justify-center">
+        <h2 class="text-sm font-medium text-slate-400 mb-4 w-full">Overall Digitisation Readiness</h2>
+        <div class="relative w-44 h-44">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="42" stroke="#1e293b" stroke-width="8" fill="none" />
+            <circle id="progressCircle" cx="50" cy="50" r="42" stroke="#22c55e" stroke-width="8" fill="none"
+              stroke-linecap="round" stroke-dasharray="263.9" stroke-dashoffset="237" class="progress-ring" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span class="text-3xl font-bold">12%</span>
+            <span class="text-xs text-slate-400">Year 1 of 5</span>
+          </div>
+        </div>
+        <p class="text-center text-sm text-slate-400 mt-4">Early implementation phase. Needs assessment complete. Procurement active.</p>
+      </div>
+
+      <!-- Key Metrics -->
+      <div class="lg:col-span-2 glass rounded-2xl p-6">
+        <h2 class="text-sm font-medium text-slate-400 mb-4">Critical Path Status</h2>
+        <div class="space-y-4">
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span>Reconnaissance & Needs Assessment (18 registries)</span>
+              <span class="text-ardhi-400 font-medium">100%</span>
+            </div>
+            <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-ardhi-500 rounded-full" style="width:100%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span>Ardhisasa Comprehensive Assessment (Consultancy)</span>
+              <span class="text-amber-400 font-medium">EOI Closed</span>
+            </div>
+            <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-amber-500 rounded-full" style="width:35%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span>Digitisation Manual Development</span>
+              <span class="text-slate-400">Procurement</span>
+            </div>
+            <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-slate-600 rounded-full" style="width:15%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span>ICT Infrastructure Upgrade (Registries)</span>
+              <span class="text-slate-400">Pipeline</span>
+            </div>
+            <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-slate-600 rounded-full" style="width:10%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span>Geodetic / CORS Network & Survey Infrastructure</span>
+              <span class="text-slate-400">Pipeline</span>
+            </div>
+            <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full bg-slate-600 rounded-full" style="width:8%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Timeline -->
+  <section id="timeline" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <h2 class="text-2xl font-bold mb-6">Project Timeline & Public Milestones</h2>
+    <div class="relative border-l-2 border-slate-800 ml-3 space-y-8 pl-8">
+      <div class="relative">
+        <div class="absolute -left-[41px] w-5 h-5 rounded-full bg-ardhi-500 border-4 border-slate-950"></div>
+        <div class="glass rounded-xl p-5">
+          <div class="text-xs text-ardhi-400 font-medium">16 Nov 2026</div>
+          <div class="font-semibold mt-1">Official Launch & Field Teams Flag-off</div>
+          <p class="text-sm text-slate-400 mt-1">PS Generali Nixon Korir launches HOFLASI at Ardhi House. First reconnaissance teams deployed to 18 registries across 8 counties.</p>
+        </div>
+      </div>
+      <div class="relative">
+        <div class="absolute -left-[41px] w-5 h-5 rounded-full bg-ardhi-500 border-4 border-slate-950"></div>
+        <div class="glass rounded-xl p-5">
+          <div class="text-xs text-ardhi-400 font-medium">16–27 Nov 2026</div>
+          <div class="font-semibold mt-1">Needs Assessment Completed</div>
+          <p class="text-sm text-slate-400 mt-1">Infrastructure & operational needs assessed in Nairobi, Kiambu, Machakos, Kajiado, Baringo, Isiolo, Marsabit & Mombasa registries.</p>
+        </div>
+      </div>
+      <div class="relative">
+        <div class="absolute -left-[41px] w-5 h-5 rounded-full bg-amber-500 border-4 border-slate-950"></div>
+        <div class="glass rounded-xl p-5">
+          <div class="text-xs text-amber-400 font-medium">9–17 Dec 2026</div>
+          <div class="font-semibold mt-1">Ardhisasa Assessment EOI</div>
+          <p class="text-sm text-slate-400 mt-1">Expression of Interest for Comprehensive Assessment of the National Land Information Management System (Ardhisasa) closed 17 Dec 2026. 32-week assignment planned.</p>
+        </div>
+      </div>
+      <div class="relative">
+        <div class="absolute -left-[41px] w-5 h-5 rounded-full bg-slate-600 border-4 border-slate-950"></div>
+        <div class="glass rounded-xl p-5 opacity-80">
+          <div class="text-xs text-slate-400 font-medium">Q1–Q2 2027 (Expected)</div>
+          <div class="font-semibold mt-1">Digitisation Manual & First ICT Rollouts</div>
+          <p class="text-sm text-slate-400 mt-1">Procurement of digitisation manual consultancy and equipment packages for priority registries. Watchdog will flag any delays against World Bank procurement plan.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Counties -->
+  <section id="counties" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <h2 class="text-2xl font-bold mb-2">Pilot Counties — Phase 1 Focus</h2>
+    <p class="text-slate-400 mb-6 text-sm">High-volume registries prioritised. Status derived from public launch statements and ongoing procurement signals.</p>
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Nairobi</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Kiambu</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Machakos</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Kajiado</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Baringo</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Isiolo</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Marsabit</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+      <div class="county-card glass rounded-xl p-5 transition">
+        <div class="flex items-center justify-between mb-3">
+          <span class="font-semibold">Mombasa</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-ardhi-900 text-ardhi-400">Assessed</span>
+        </div>
+        <div class="text-2xl font-bold text-ardhi-400">100%</div>
+        <div class="text-xs text-slate-500">Needs assessment</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI Insights -->
+  <section id="insights" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="glass rounded-2xl p-6 sm:p-8">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-700 flex items-center justify-center text-sm font-bold">AI</div>
+        <h2 class="text-xl font-bold">Grok-Powered Insights & Gap Analysis</h2>
+      </div>
+      <div class="prose prose-invert max-w-none text-slate-300 space-y-4 text-sm leading-relaxed">
+        <p><strong class="text-white">Current Position (Dec 2026):</strong> HOFLASI is in the classic early-implementation window. The reconnaissance phase was executed on schedule. The first major downstream activity — independent assessment of Ardhisasa — has moved into formal procurement. This is the critical path item that will determine the quality and speed of subsequent system enhancements.</p>
+        <p><strong class="text-white">Transparency Opportunity:</strong> World Bank projects publish procurement plans, ISRs, and results frameworks. By systematically extracting and visualising these against calendar time, the Watchdog creates an independent public ledger that neither government nor Bank can easily ignore. Delays become visible; good performance becomes visible too.</p>
+        <p><strong class="text-white">Commercial Signal:</strong> Banks, KMRC, mortgage originators, and large developers need reliable forecasts of when registries in high-demand counties will become fully digital. Early, credible signals on which counties are ahead or lagging are extremely valuable for portfolio risk and product design. This is the core premium product.</p>
+        <p><strong class="text-white">Next Watch Items:</strong> (1) Award of Ardhisasa assessment contract and publication of inception report. (2) First batch of ICT equipment RFQs moving to award. (3) Any public communication of the needs-assessment findings. (4) Movement on land law / policy harmonisation workstreams.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Premium CTA -->
+  <section id="premium" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+    <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ardhi-900 via-slate-900 to-slate-950 border border-ardhi-800/50 p-8 sm:p-12">
+      <div class="relative z-10 max-w-2xl">
+        <h2 class="text-3xl font-bold">Premium Intelligence Layer</h2>
+        <p class="mt-3 text-slate-300">Turn public transparency into private commercial advantage. County risk scores, predictive timelines, tender alerts, custom briefings, and API access.</p>
+        <ul class="mt-6 space-y-2 text-sm text-slate-300">
+          <li class="flex items-center gap-2"><span class="text-ardhi-400">✓</span> Investor-grade gap analyses & forecast models</li>
+          <li class="flex items-center gap-2"><span class="text-ardhi-400">✓</span> Real-time procurement & tender monitoring</li>
+          <li class="flex items-center gap-2"><span class="text-ardhi-400">✓</span> County-level digitisation readiness scores</li>
+          <li class="flex items-center gap-2"><span class="text-ardhi-400">✓</span> Weekly private email digests + X private lists</li>
+          <li class="flex items-center gap-2"><span class="text-ardhi-400">✓</span> White-label ready for other African land programmes</li>
+        </ul>
+        <div class="mt-8 flex flex-wrap gap-4">
+          <button class="px-6 py-3 rounded-xl bg-ardhi-600 hover:bg-ardhi-500 font-semibold transition">Request Early Access</button>
+          <button class="px-6 py-3 rounded-xl border border-slate-600 hover:border-slate-400 text-slate-300 transition">Talk to Founder</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div class="flex flex-col sm:flex-row justify-between gap-6">
+        <div>
+          <div class="font-semibold">HOFLASI Digitisation Watchdog</div>
+          <div class="text-sm text-slate-500 mt-1">Independent • Non-governmental • AI-augmented</div>
+        </div>
+        <div class="text-sm text-slate-500">
+          Data sources: State Department for Lands, World Bank documents, public tenders.<br>
+          Built with Grok • GitHub • Vercel • Open data.
+        </div>
+      </div>
+      <div class="mt-6 text-xs text-slate-600">
+        This platform is an independent civic-tech initiative and is not affiliated with, endorsed by, or part of the Government of Kenya or the World Bank. All progress assessments are derived from publicly available information.
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Simple progress animation
+    setTimeout(() => {
+      document.getElementById('progressCircle').style.strokeDashoffset = '232'; // ~12%
+    }, 300);
+  </script>
+</body>
+</html>
